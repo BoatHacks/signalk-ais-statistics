@@ -154,7 +154,7 @@ export const configSchema = {
       type: 'number',
       title: 'Publish interval (minutes)',
       description:
-        'How often the statistics paths are published to the server and its history provider. Counters stay exact at any interval; charts read from history are no finer than this. The sector distances are published once an hour regardless.',
+        'How often the statistics paths are published to the server and its history provider. Counters stay exact at any interval; charts read from history are no finer than this. The sector distances are published once an hour regardless. The paths declare a stale data timeout of twice this interval the first time the plugin starts; the server keeps that value, so after choosing a longer interval, raise the timeout of the paths in the Data Browser metadata, or they show as stale between publishes.',
       default: DEFAULT_CONFIG.publishIntervalMinutes,
       enum: PUBLISH_INTERVALS,
     },

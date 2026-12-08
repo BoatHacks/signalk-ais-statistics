@@ -18,6 +18,12 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Every published path declares a stale data `timeout` in its default
+  metadata: twice the publish interval, and two hours for the hourly
+  sector paths. With the server's Enforce Data Timeouts on, the 60 second
+  default timeout marked the statistics `null` between publishes. The
+  server keeps the first timeout, so after choosing a longer interval,
+  raise it in the Data Browser (#48).
 - A position with latitude exactly 0, heard while the own position is at
   least 5 degrees from the equator, counts as an invalid position and is
   skipped for distance, like an out-of-range one. On one NMEA 2000 install

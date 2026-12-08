@@ -59,6 +59,9 @@ describe('plugin', () => {
     expect(values.get(paths.coverageCellsToday)).toBe(2)
     expect(values.get(paths.distanceMax)).toBeCloseTo(25 * 1852, -1)
     expect(f.metadata.get(paths.distanceMax)?.units).toBe('m')
+    expect(f.metadata.get(paths.distanceMax)?.timeout).toBe(600)
+    expect(f.metadata.get(paths.messagesTotal)?.timeout).toBe(600)
+    expect(f.metadata.get(paths.sectorP99(0, 'a'))?.timeout).toBe(7200)
 
     await vi.advanceTimersByTimeAsync(5 * 60_000)
     expect(f.deltas.length).toBe(2)
@@ -138,6 +141,17 @@ describe('plugin', () => {
 
     await plugin.stop()
     expect(f.selfListeners.get('navigation.state')?.size).toBe(0)
+  })
+
+  it('sets stale timeouts from the configured publish interval (#48)', async () => {
+    const f = fakeApp(await mkdtemp(join(tmpdir(), 'ais-plugin-')))
+    const plugin = createPlugin(f.app as never)
+    await plugin.start({ publishIntervalMinutes: 15 }, () => undefined)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(f.metadata.get(paths.messagesTotal)?.timeout).toBe(1800)
+    expect(f.metadata.get(paths.distanceP99)?.timeout).toBe(1800)
+    expect(f.metadata.get(paths.sectorCount(5, 'b'))?.timeout).toBe(7200)
+    await plugin.stop()
   })
 
   it('saves live settings into the stored config and applies them', async () => {

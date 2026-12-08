@@ -22,7 +22,7 @@ export function fakeApp(dataDir: string, history?: FakeHistory) {
     methods: Record<string, (...a: unknown[]) => Promise<unknown>>
   }[] = []
   const statuses: string[] = []
-  const metadata = new Map<string, { units?: string }>()
+  const metadata = new Map<string, { units?: string; timeout?: number }>()
   const errors: string[] = []
   /** What the server stores for the plugin, as readPluginOptions returns it. */
   const stored: { enabled: boolean; configuration: object } = {
@@ -51,7 +51,10 @@ export function fakeApp(dataDir: string, history?: FakeHistory) {
     getDataDirPath: () => dataDir,
     registerResourceProvider: (p: never) => providers.push(p),
     setPluginStatus: (s: string) => statuses.push(s),
-    setDefaultMetadata: async (path: string, meta: { units?: string }) => {
+    setDefaultMetadata: async (
+      path: string,
+      meta: { units?: string; timeout?: number },
+    ) => {
       metadata.set(path, meta)
       return true
     },

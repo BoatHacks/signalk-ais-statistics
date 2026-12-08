@@ -35,6 +35,7 @@ import {
   defaultMetadata,
   publish,
   publishNotification,
+  type MetadataOptions,
   type PathValue,
 } from './publish'
 import { SECTOR_CLASSES, paths } from './paths'
@@ -116,10 +117,10 @@ export function createPlugin(app: ServerAPI): Plugin {
   const log = (msg: string, err?: unknown) =>
     app.error(`${msg}${err instanceof Error ? `: ${err.message}` : ''}`)
 
-  async function setMetadata(): Promise<void> {
+  async function setMetadata(options: MetadataOptions): Promise<void> {
     const set = (app as Partial<ServerAPI>).setDefaultMetadata
     if (typeof set !== 'function') return
-    for (const { path, meta } of defaultMetadata()) {
+    for (const { path, meta } of defaultMetadata(options)) {
       try {
         await set.call(app, path, meta as never)
       } catch (err) {
@@ -417,7 +418,10 @@ export function createPlugin(app: ServerAPI): Plugin {
         .load(now)
         .catch((err: unknown) => log('reading the long-range log failed', err))
       void findHistory(s)
-      void setMetadata()
+      void setMetadata({
+        publishIntervalMinutes: config.publishIntervalMinutes,
+        sourceLabels: s.sources?.list.map((src) => src.label) ?? [],
+      })
 
       const onInput = (
         event: string,

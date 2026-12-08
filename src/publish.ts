@@ -5,6 +5,7 @@
 // values ever reach the history provider.
 import { M_PER_NM } from './geo'
 import { DAY_MS, HOUR_MS, sectorP99, type Aggregator } from './aggregate'
+import { DEFAULT_CONFIG } from './config'
 import { summarize } from './histogram'
 import {
   DISTANCE_BIN_COUNT,
@@ -13,6 +14,7 @@ import {
   SECTOR_COUNT,
   TYPE_GROUPS,
   PROPAGATION_NOTIFICATION_PATH,
+  counterPaths,
   healthPaths,
   paths,
 } from './paths'
@@ -32,18 +34,55 @@ const m = (nm: number | undefined) =>
 
 export interface PathMeta {
   path: string
-  meta: { units: string; description: string; displayUnits?: object }
+  meta: {
+    units?: string
+    description?: string
+    displayUnits?: object
+    timeout: number
+  }
+}
+
+/** Stale data timeout of the hourly sector paths, in seconds (SPEC 6.2). */
+export const SECTOR_TIMEOUT_SECONDS = 2 * 60 * 60
+
+/**
+ * Stale data timeout of the paths published every interval, in seconds:
+ * twice the interval (SPEC 6.2).
+ */
+export function intervalTimeoutSeconds(publishIntervalMinutes: number): number {
+  return 2 * publishIntervalMinutes * 60
+}
+
+export interface MetadataOptions {
+  /** Sets the stale data timeout of the interval paths. */
+  publishIntervalMinutes?: number
+  /** Adds the counters of these sources (`sourceStatistics`). */
+  sourceLabels?: string[]
 }
 
 /**
- * Default metadata for the published gauges in SI units, so the server's
- * unit preferences can convert them for display (SPEC 6.2). Counters and
- * vessel counts are plain numbers and get none.
+ * Default metadata for every published path: a stale data `timeout`, and
+ * for the gauges in SI units their units, so the server's unit preferences
+ * can convert them for display (SPEC 6.2). Counters and vessel counts are
+ * plain numbers and get only the timeout.
  */
-export function defaultMetadata(): PathMeta[] {
-  const distance = (path: string, description: string): PathMeta => ({
+export function defaultMetadata({
+  publishIntervalMinutes = DEFAULT_CONFIG.publishIntervalMinutes,
+  sourceLabels = [],
+}: MetadataOptions = {}): PathMeta[] {
+  const timeout = intervalTimeoutSeconds(publishIntervalMinutes)
+  const distance = (
+    path: string,
+    description: string,
+    t = timeout,
+  ): PathMeta => ({
     path,
-    meta: { units: 'm', description, displayUnits: { category: 'distance' } },
+    meta: {
+      units: 'm',
+      description,
+      displayUnits: { category: 'distance' },
+      timeout: t,
+    },
   })
   const out = [
     distance(paths.distanceAvg, 'Average AIS reception distance, last hour'),
@@ -67,10 +106,12 @@ export function defaultMetadata(): PathMeta[] {
         distance(
           paths.sectorP99(s, cls),
           `99th percentile class ${cls.toUpperCase()} reception distance in this sector, last hour`,
+          SECTOR_TIMEOUT_SECONDS,
         ),
         distance(
           paths.sectorMax(s, cls),
           `Farthest class ${cls.toUpperCase()} reception in this sector, last hour (untrusted)`,
+          SECTOR_TIMEOUT_SECONDS,
         ),
       )
   })
@@ -80,6 +121,7 @@ export function defaultMetadata(): PathMeta[] {
       units: 'ratio',
       description:
         'Recent 99th percentile AIS reception distance over the normal one (median hourly p99 of 7 days)',
+      timeout,
     },
   })
   out.push({
@@ -87,8 +129,27 @@ export function defaultMetadata(): PathMeta[] {
     meta: {
       units: 'm2',
       description: 'Area of AIS coverage cells, today (UTC)',
+      timeout,
     },
   })
+  for (const cls of SECTOR_CLASSES)
+    for (let s = 0; s < SECTOR_COUNT; s++)
+      out.push({
+        path: paths.sectorCount(s, cls),
+        meta: { timeout: SECTOR_TIMEOUT_SECONDS },
+      })
+  const plain = [
+    ...counterPaths(),
+    paths.vesselsLast1h,
+    paths.vesselsLast24h,
+    ...TYPE_GROUPS.flatMap((g) => [
+      paths.vesselsByGroupLast1h(g),
+      paths.vesselsByGroupLast24h(g),
+    ]),
+    paths.coverageCellsToday,
+    ...sourceLabels.flatMap((label) => counterPaths(label)),
+  ]
+  for (const path of plain) out.push({ path, meta: { timeout } })
   return out
 }
 

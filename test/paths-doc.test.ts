@@ -106,6 +106,13 @@ describe('docs/paths.md', () => {
       expect(docs.get(pattern(path))!.unit, path).toBe(units.get(path) ?? '')
   })
 
+  it('declares a stale timeout for exactly the published paths (#48)', () => {
+    const meta = defaultMetadata({ sourceLabels: ['nmea0183'] })
+    expect(meta.map((m) => m.path).sort()).toEqual(
+      all.map((p) => p.path).sort(),
+    )
+  })
+
   it('marks counters and gauges as src/paths.ts groups them', () => {
     const counters = counterKeys()
     for (const { key, path } of all)
