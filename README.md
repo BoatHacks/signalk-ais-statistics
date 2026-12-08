@@ -155,7 +155,7 @@ order. The defaults are meant to fit a typical cruising boat.
 | `ownPositionMaxAgeSeconds` | 60 | An older own position counts as unknown, so distances are not taken from it |
 | `targetExpirySeconds` | 3600 | A vessel silent for this long is no longer tracked |
 | **Publishing** | | |
-| `publishIntervalMinutes` | 5 | How often the paths are published to the server and its history provider; a divisor of 60. Sector paths go out hourly |
+| `publishIntervalMinutes` | 5 | How often the paths are published to the server and its history provider; a divisor of 60. Sector paths go out hourly. Stale data timeouts are twice this, set on first start; after choosing a longer interval, raise them in the Data Browser |
 | `publishOverlay` | on | Offer the coverage cells and sectors overlays to chart plotters |
 | **Coverage** | | |
 | `h3Resolution` | 6 | Size of the coverage cells: 6 is about 7 km across, 5 about 20 km, 7 about 3 km |
