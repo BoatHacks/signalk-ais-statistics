@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { Aggregator } from '../src/aggregate'
 import { destination } from '../src/geo'
 import { PATH_PREFIX, paths, sourcePaths } from '../src/paths'
-import { PUBLISH_INTERVALS } from '../src/config'
 import {
-  STALE_TIMEOUT_SECONDS,
+  SECTOR_TIMEOUT_SECONDS,
   buildValues,
   defaultMetadata,
   publish,
@@ -99,28 +98,51 @@ describe('publish', () => {
     expect(meta.filter((m) => m.meta.units)).toHaveLength(5 + 48 + 48 + 1 + 1)
   })
 
-  it('gives every path a stale timeout of two hours, past any interval (#48)', () => {
-    expect(STALE_TIMEOUT_SECONDS).toBe(7200)
-    expect(STALE_TIMEOUT_SECONDS).toBeGreaterThanOrEqual(
-      2 * Math.max(...PUBLISH_INTERVALS) * 60,
-    )
-    const meta = defaultMetadata(['nmea0183'])
-    for (const m of meta) expect(m.meta.timeout, m.path).toBe(7200)
+  it('gives the interval paths twice the interval as stale timeout (#48)', () => {
+    const meta = defaultMetadata({
+      publishIntervalMinutes: 10,
+      sourceLabels: ['nmea0183'],
+    })
     const byPath = new Map(meta.map((m) => [m.path, m.meta]))
     expect(byPath.size).toBe(meta.length)
-    expect(byPath.get(paths.messagesTotal)).toEqual({ timeout: 7200 })
-    expect(byPath.get(paths.sectorCount(0, 'a'))).toEqual({ timeout: 7200 })
+    expect(byPath.get(paths.messagesTotal)).toEqual({ timeout: 1200 })
+    expect(byPath.get(paths.distanceP99)?.timeout).toBe(1200)
+    expect(byPath.get(paths.coverageAreaToday)?.timeout).toBe(1200)
+    expect(byPath.get(paths.propagationRatio)?.timeout).toBe(1200)
     expect(byPath.get(paths.vesselsByGroupLast24h('sailing'))).toEqual({
-      timeout: 7200,
+      timeout: 1200,
     })
-    expect(byPath.has(sourcePaths('nmea0183').messagesTotal)).toBe(true)
+    expect(byPath.get(sourcePaths('nmea0183').messagesTotal)).toEqual({
+      timeout: 1200,
+    })
     expect(defaultMetadata().some((m) => m.path.includes('.sources.'))).toBe(
       false,
     )
+    // The default interval, 5 minutes.
+    expect(
+      new Map(defaultMetadata().map((m) => [m.path, m.meta])).get(
+        paths.messagesTotal,
+      ),
+    ).toEqual({ timeout: 600 })
+  })
+
+  it('gives the hourly sector paths two hours at any interval (#48)', () => {
+    expect(SECTOR_TIMEOUT_SECONDS).toBe(7200)
+    for (const publishIntervalMinutes of [1, 5, 60]) {
+      const byPath = new Map(
+        defaultMetadata({ publishIntervalMinutes }).map((m) => [
+          m.path,
+          m.meta,
+        ]),
+      )
+      expect(byPath.get(paths.sectorCount(0, 'a'))).toEqual({ timeout: 7200 })
+      expect(byPath.get(paths.sectorP99(23, 'b'))?.timeout).toBe(7200)
+      expect(byPath.get(paths.sectorMax(11, 'a'))?.timeout).toBe(7200)
+    }
   })
 
   it('never sets a timeout on the propagation notification (#48)', () => {
-    const meta = defaultMetadata(['nmea0183'])
+    const meta = defaultMetadata({ sourceLabels: ['nmea0183'] })
     expect(meta.some((m) => m.path.startsWith('notifications.'))).toBe(false)
   })
 })

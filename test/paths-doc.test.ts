@@ -107,7 +107,7 @@ describe('docs/paths.md', () => {
   })
 
   it('declares a stale timeout for exactly the published paths (#48)', () => {
-    const meta = defaultMetadata(['nmea0183'])
+    const meta = defaultMetadata({ sourceLabels: ['nmea0183'] })
     expect(meta.map((m) => m.path).sort()).toEqual(
       all.map((p) => p.path).sort(),
     )
