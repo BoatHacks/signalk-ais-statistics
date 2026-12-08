@@ -548,10 +548,17 @@ value is `{ state, method, message }`, sent when the alert starts and
 with `state: normal` when it clears and on stop. History providers do not
 need to store it.
 
-On start the plugin suggests default metadata for the distance and area
-gauges (`units` `m` or `m2`, and the `distance` display unit category) with
-`app.setDefaultMetadata`, so the server's unit preferences apply and a
-user's own metadata is never overwritten. Internally distances stay in
+On start the plugin suggests default metadata with
+`app.setDefaultMetadata`, so a user's own metadata is never overwritten:
+the distance and area gauges get `units` `m` or `m2` and the `distance`
+display unit category, so the server's unit preferences apply, and every
+published path, the per-source counters of the configured sources
+included, gets a stale data `timeout` of 7200 seconds (#48). That is twice
+the longest publish interval and twice the hourly sector cadence, so the
+server's stale data detection (off by default, with a 60 second default
+timeout when on) does not mark the paths `null` between publishes. The
+propagation notification needs none: the server treats `notifications.`
+paths as event driven. Internally distances stay in
 nautical miles (the histogram bins in 2.3 are defined in nm) and are
 converted at the edges.
 
@@ -1059,6 +1066,15 @@ help of `max` (6.2). Verified across a plugin restart on the test server.
   stopped counts as underway for the first minutes. There is no footprint
   per mooring spot (the #14 date compare covers a change of berth), and
   the plotter's cells overlay shows one footprint of all modes.
+- **One fixed stale data timeout, not one per publish interval (#48).**
+  Every published path gets `timeout: 7200` (6.2). The server keeps the
+  first value `setDefaultMetadata` gives a field and never replaces it, so
+  a timeout derived from `publishIntervalMinutes` would go wrong once a
+  longer interval is chosen. Two hours fits every interval and the hourly
+  sectors. A `meta` entry in a delta does not reach the stale checker,
+  which reads only stored metadata, and `updateContract: event` would
+  never show a stopped plugin as stale. Cost: a stopped plugin shows as
+  stale only after two hours.
 - **Propagation alerts compare against a 7 day median (chosen by the
   maintainer, #13).** Normal is the median hourly p99 of 7 days, without a
   time-of-day baseline; an opening is 2 times that, with 3 vessels beyond

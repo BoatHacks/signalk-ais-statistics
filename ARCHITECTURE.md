@@ -177,7 +177,8 @@ added by the plugin, like the per-source counters, and the propagation
 notification goes out on its own delta when the alert changes.
 Distances and areas are converted from the internal nautical miles and
 square kilometres to metres and square metres here and at the REST
-boundary, and default SI metadata is suggested on start.
+boundary, and default metadata is suggested on start: SI units for the
+gauges and a stale data timeout for every published path (SPEC 6.2).
 
 ### 2.7 HistoryReader
 The only component that reads history. A small interface

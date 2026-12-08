@@ -5,6 +5,7 @@
 // values ever reach the history provider.
 import { M_PER_NM } from './geo'
 import { DAY_MS, HOUR_MS, sectorP99, type Aggregator } from './aggregate'
+import { PUBLISH_INTERVALS } from './config'
 import { summarize } from './histogram'
 import {
   DISTANCE_BIN_COUNT,
@@ -13,6 +14,7 @@ import {
   SECTOR_COUNT,
   TYPE_GROUPS,
   PROPAGATION_NOTIFICATION_PATH,
+  counterPaths,
   healthPaths,
   paths,
 } from './paths'
@@ -32,18 +34,40 @@ const m = (nm: number | undefined) =>
 
 export interface PathMeta {
   path: string
-  meta: { units: string; description: string; displayUnits?: object }
+  meta: {
+    units?: string
+    description?: string
+    displayUnits?: object
+    timeout: number
+  }
 }
 
 /**
- * Default metadata for the published gauges in SI units, so the server's
- * unit preferences can convert them for display (SPEC 6.2). Counters and
- * vessel counts are plain numbers and get none.
+ * Stale data timeout of every published path, in seconds (SPEC 6.2): twice
+ * the longest publish interval, which is also twice the hourly cadence of
+ * the sector paths. It does not follow `publishIntervalMinutes`, because
+ * the server keeps the first value it is given and a later, longer
+ * interval would then let the paths time out between publishes.
  */
-export function defaultMetadata(): PathMeta[] {
+export const STALE_TIMEOUT_SECONDS = 2 * Math.max(...PUBLISH_INTERVALS) * 60
+
+/**
+ * Default metadata for every published path: a stale data `timeout`, and
+ * for the gauges in SI units their units, so the server's unit preferences
+ * can convert them for display (SPEC 6.2). Counters and vessel counts are
+ * plain numbers and get only the timeout. `sourceLabels` adds the counters
+ * of those sources (`sourceStatistics`).
+ */
+export function defaultMetadata(sourceLabels: string[] = []): PathMeta[] {
+  const timeout = STALE_TIMEOUT_SECONDS
   const distance = (path: string, description: string): PathMeta => ({
     path,
-    meta: { units: 'm', description, displayUnits: { category: 'distance' } },
+    meta: {
+      units: 'm',
+      description,
+      displayUnits: { category: 'distance' },
+      timeout,
+    },
   })
   const out = [
     distance(paths.distanceAvg, 'Average AIS reception distance, last hour'),
@@ -80,6 +104,7 @@ export function defaultMetadata(): PathMeta[] {
       units: 'ratio',
       description:
         'Recent 99th percentile AIS reception distance over the normal one (median hourly p99 of 7 days)',
+      timeout,
     },
   })
   out.push({
@@ -87,8 +112,24 @@ export function defaultMetadata(): PathMeta[] {
     meta: {
       units: 'm2',
       description: 'Area of AIS coverage cells, today (UTC)',
+      timeout,
     },
   })
+  const plain = [
+    ...counterPaths(),
+    ...SECTOR_CLASSES.flatMap((cls) =>
+      Array.from({ length: SECTOR_COUNT }, (_, s) => paths.sectorCount(s, cls)),
+    ),
+    paths.vesselsLast1h,
+    paths.vesselsLast24h,
+    ...TYPE_GROUPS.flatMap((g) => [
+      paths.vesselsByGroupLast1h(g),
+      paths.vesselsByGroupLast24h(g),
+    ]),
+    paths.coverageCellsToday,
+    ...sourceLabels.flatMap((label) => counterPaths(label)),
+  ]
+  for (const path of plain) out.push({ path, meta: { timeout } })
   return out
 }
 

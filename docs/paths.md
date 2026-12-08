@@ -36,6 +36,11 @@ Units are SI, as everywhere in SignalK: the plugin sets default metadata
 (`units`, and the `distance` display category for distances) so the server's
 unit preferences convert them for display. A blank unit is a plain count.
 
+Every path also gets a stale data `timeout` of 7200 seconds, twice the
+longest publish interval, so the server's stale data detection (Enforce
+Data Timeouts) does not mark the paths `null` between publishes. A gauge
+left out for lack of data shows as stale two hours after its last value.
+
 | Path | Unit | Kind | Cadence | Meaning |
 |---|---|---|---|---|
 | `messages.total` | | counter | interval | Decoded AIS messages |
