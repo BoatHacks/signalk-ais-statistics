@@ -215,6 +215,10 @@ describe('plugin with per-source statistics', () => {
     expect(values.get(a.health('decodeErrors'))).toBe(1)
     expect(values.get(b.health('decodeErrors'))).toBe(0)
     expect(values.get(paths.healthDecodeErrors)).toBe(1)
+    // Every published path, the source counters included, has a stale
+    // timeout (#48).
+    for (const path of values.keys())
+      expect(f.metadata.get(path)?.timeout, path).toBe(7200)
 
     expect((await r.call('/sources')).body).toEqual({
       sources: [

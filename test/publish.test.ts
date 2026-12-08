@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { Aggregator } from '../src/aggregate'
 import { destination } from '../src/geo'
-import { PATH_PREFIX, paths } from '../src/paths'
-import { buildValues, defaultMetadata, publish } from '../src/publish'
+import { PATH_PREFIX, paths, sourcePaths } from '../src/paths'
+import { PUBLISH_INTERVALS } from '../src/config'
+import {
+  STALE_TIMEOUT_SECONDS,
+  buildValues,
+  defaultMetadata,
+  publish,
+} from '../src/publish'
 import { OWN } from './fixtures/ais'
 
 const T0 = Date.UTC(2030, 0, 1)
@@ -88,8 +94,33 @@ describe('publish', () => {
     expect(byPath.get(paths.sectorP99(23, 'b'))?.units).toBe('m')
     expect(byPath.get(paths.sectorMax(23, 'b'))?.units).toBe('m')
     expect(byPath.get(paths.coverageAreaToday)?.units).toBe('m2')
-    expect(byPath.has(paths.messagesTotal)).toBe(false)
+    expect(byPath.get(paths.messagesTotal)?.units).toBeUndefined()
     expect(byPath.get(paths.propagationRatio)?.units).toBe('ratio')
-    expect(meta).toHaveLength(5 + 48 + 48 + 1 + 1)
+    expect(meta.filter((m) => m.meta.units)).toHaveLength(5 + 48 + 48 + 1 + 1)
+  })
+
+  it('gives every path a stale timeout of two hours, past any interval (#48)', () => {
+    expect(STALE_TIMEOUT_SECONDS).toBe(7200)
+    expect(STALE_TIMEOUT_SECONDS).toBeGreaterThanOrEqual(
+      2 * Math.max(...PUBLISH_INTERVALS) * 60,
+    )
+    const meta = defaultMetadata(['nmea0183'])
+    for (const m of meta) expect(m.meta.timeout, m.path).toBe(7200)
+    const byPath = new Map(meta.map((m) => [m.path, m.meta]))
+    expect(byPath.size).toBe(meta.length)
+    expect(byPath.get(paths.messagesTotal)).toEqual({ timeout: 7200 })
+    expect(byPath.get(paths.sectorCount(0, 'a'))).toEqual({ timeout: 7200 })
+    expect(byPath.get(paths.vesselsByGroupLast24h('sailing'))).toEqual({
+      timeout: 7200,
+    })
+    expect(byPath.has(sourcePaths('nmea0183').messagesTotal)).toBe(true)
+    expect(defaultMetadata().some((m) => m.path.includes('.sources.'))).toBe(
+      false,
+    )
+  })
+
+  it('never sets a timeout on the propagation notification (#48)', () => {
+    const meta = defaultMetadata(['nmea0183'])
+    expect(meta.some((m) => m.path.startsWith('notifications.'))).toBe(false)
   })
 })

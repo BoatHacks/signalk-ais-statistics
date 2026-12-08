@@ -59,6 +59,8 @@ describe('plugin', () => {
     expect(values.get(paths.coverageCellsToday)).toBe(2)
     expect(values.get(paths.distanceMax)).toBeCloseTo(25 * 1852, -1)
     expect(f.metadata.get(paths.distanceMax)?.units).toBe('m')
+    expect(f.metadata.get(paths.distanceMax)?.timeout).toBe(7200)
+    expect(f.metadata.get(paths.messagesTotal)?.timeout).toBe(7200)
 
     await vi.advanceTimersByTimeAsync(5 * 60_000)
     expect(f.deltas.length).toBe(2)
