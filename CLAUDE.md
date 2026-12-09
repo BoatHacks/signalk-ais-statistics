@@ -11,7 +11,7 @@ It publishes numeric paths under `sensors.ais.statistics.*`, reads history
 back through the SignalK History API, serves a web app, and offers the
 coverage footprint as a Freeboard-SK plotter overlay.
 
-**Current state: 0.7.1, the MVP (roadmap items 1 to 8) plus item 10,
+**Current state: 0.7.2, the MVP (roadmap items 1 to 8) plus item 10,
 message health (#16), exports (#19), range vs weather (#15), per-source
 comparison (#14), stationary vs underway (#17), propagation alerts (#13),
 flag states, filtering of bogus positions (#44) and stale data timeouts (#48).**
